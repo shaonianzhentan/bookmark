@@ -42,10 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
         data["static_version"] = VERSION
 
-    # 旧版把 require_admin 存在 entry.data 里，却从 options 读取，导致该选项失效
-    require_admin = entry.data.get(
-        "require_admin", entry.options.get("require_admin", False)
-    )
+    require_admin = entry.data.get("require_admin", False)
 
     result = async_register_panel(
         hass,
