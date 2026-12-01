@@ -529,6 +529,7 @@ class BookmarkPanel extends HTMLElement {
       <button class="bm-chevron${open ? ' open' : ''}${subFolders.length ? '' : ' empty'}" data-act="toggle-folder" data-id="${id}" title="展开/折叠">${ICONS.chevron}</button>
       <span class="bm-tree-ico">${ICONS.folder}</span>
       <span class="bm-tree-label">${escapeHtml(folder.name)}</span>
+      <button class="bm-tree-more" data-act="row-menu" data-id="${id}" title="更多">${ICONS.more}</button>
       <span class="bm-tree-count">${children.length}</span>
     </div>`;
     if (open) {
@@ -640,17 +641,28 @@ class BookmarkPanel extends HTMLElement {
     if (node.icon) return node.icon;
     try {
       const u = new URL(node.url);
-      const faviconUrl = `${u.origin}/favicon.ico`;
-      // 只有「HA 以 https 访问、而收藏站点是 http」时才走后端代理，
-      // 其余情况（HA 是 http，或收藏站点也是 https）由前端直接请求，
-      // 避免把 https 站点的 favicon 也白白占用 HA 服务端资源
-      const mixed = location.protocol === 'https:' && u.protocol === 'http:';
-      return mixed
-        ? `/api/bookmark/favicon?url=${encodeURIComponent(faviconUrl)}`
-        : faviconUrl;
+      // HA 面板以 https 访问而站点是 http 时，浏览器会拦截混合内容的
+      // favicon 请求，此时改用首字母占位图（不走任何后端代理）
+      if (location.protocol === 'https:' && u.protocol === 'http:') {
+        return this._letterFavicon(node);
+      }
+      return `${u.origin}/favicon.ico`;
     } catch {
       return DEFAULT_FAVICON;
     }
+  }
+
+  _letterFavicon(node) {
+    const text = node.url || node.name || '';
+    let hash = 0;
+    for (let i = 0; i < text.length; i += 1) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+    const hue = hash % 360;
+    const letter = escapeHtml((node.name || '?').trim().charAt(0).toUpperCase());
+    const svgText = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+      + `<rect width="32" height="32" rx="8" fill="hsl(${hue},58%,50%)"/>`
+      + `<text x="16" y="22" font-size="17" font-family="Segoe UI,sans-serif" font-weight="600" fill="#fff" text-anchor="middle">${letter}</text>`
+      + '</svg>';
+    return 'data:image/svg+xml,' + encodeURIComponent(svgText);
   }
 
   /* ------------------------------------------------------------ 菜单 */
@@ -741,7 +753,8 @@ class BookmarkPanel extends HTMLElement {
     const fields = (options.fields || []).map((field) => {
       if (field.type === 'select') {
         const opts = field.options.map((item) => `<option value="${escapeHtml(item.value)}"${item.value === field.value ? ' selected' : ''}>${escapeHtml(item.label)}</option>`).join('');
-        return `<label class="bm-field"><span>${escapeHtml(field.label)}</span><select data-field="${escapeHtml(field.name)}">${opts}</select></label>`;
+        // 触屏上 <label> 包裹 <select> 会把点击再转发一次，iOS 原生选择器弹出后立刻被关掉；改用 div + aria-label
+        return `<div class="bm-field"><span>${escapeHtml(field.label)}</span><select data-field="${escapeHtml(field.name)}" aria-label="${escapeHtml(field.label)}">${opts}</select></div>`;
       }
       if (field.type === 'file') {
         return `<label class="bm-field"><span>${escapeHtml(field.label)}</span><input data-field="${escapeHtml(field.name)}" type="file" accept="${escapeHtml(field.accept || '.html,.htm,.json,text/html,application/json')}" /></label>`;
@@ -760,8 +773,10 @@ class BookmarkPanel extends HTMLElement {
       </div>
     </div></div>`;
     layer.classList.add('show');
+    // 触屏不自动聚焦：键盘一弹起就会把下方的「分类」下拉顶出可视区；桌面仍保留自动聚焦
+    const isTouch = typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches;
     const first = layer.querySelector('[data-field]');
-    if (first) setTimeout(() => { first.focus(); if (first.select) first.select(); }, 0);
+    if (first && !isTouch) setTimeout(() => { first.focus(); if (first.select) first.select(); }, 0);
   }
 
   _closeDialog() {
@@ -991,6 +1006,14 @@ class BookmarkPanel extends HTMLElement {
   _openUrl(id) {
     const found = findNode(this.doc, id);
     if (!found || found.node.type !== 'url') return;
+    // 只放行 http/https，防止存储的 javascript: 等危险 scheme 被打开
+    let protocol = '';
+    try {
+      protocol = new URL(found.node.url).protocol;
+    } catch {
+      return;
+    }
+    if (protocol !== 'http:' && protocol !== 'https:') return;
     window.open(found.node.url, '_blank', 'noopener,noreferrer');
   }
 
@@ -1233,7 +1256,7 @@ class BookmarkPanel extends HTMLElement {
   }
 
   _onContextMenu(ev) {
-    const row = ev.target.closest('.bm-row');
+    const row = ev.target.closest('.bm-row, .bm-tree-row');
     if (!row || !row.dataset.id) return;
     ev.preventDefault();
     this._openMenu(ev, row, this._rowMenuItems(row.dataset.id));

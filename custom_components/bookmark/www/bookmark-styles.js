@@ -311,6 +311,15 @@ svg { display: block; width: 16px; height: 16px; flex: none; }
 .bm-tree-ico svg { width: 16px; height: 16px; }
 .bm-tree-label { overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .bm-tree-count { color: var(--bm-sub); font-size: var(--ha-font-size-xs, 12px); font-weight: 400; }
+.bm-tree-more {
+  width: 24px; height: 24px; flex: none;
+  border: 0; border-radius: 50%; background: transparent; color: var(--bm-text);
+  display: inline-flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity .1s;
+}
+.bm-tree-row:hover .bm-tree-more, .bm-tree-more:focus { opacity: 1; }
+.bm-tree-more:hover { background: var(--bm-hover); }
+.bm-tree-more svg { width: 14px; height: 14px; }
 
 .bm-main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 .bm-crumbs {
@@ -430,6 +439,10 @@ svg { display: block; width: 16px; height: 16px; flex: none; }
 }
 .bm-dialog {
   width: min(560px, calc(100% - 32px));
+  /* 手机上键盘弹起时内容可能高于可视区，允许对话框内部滚动，避免下方的「分类」下拉被裁掉 */
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   background: var(--ha-dialog-surface-background, var(--bm-surface)); color: var(--bm-text);
   border-radius: var(--bm-radius-dialog);
@@ -479,6 +492,7 @@ svg { display: block; width: 16px; height: 16px; flex: none; }
 /* 触屏没有 hover，行尾的 ··· 必须常显；侧栏提示也换成触屏可用的操作路径 */
 @media (hover: none) {
   .bm-row-more { opacity: 1; width: 32px; height: 32px; }
+  .bm-tree-more { opacity: 1; }
   .bm-hint-desktop { display: none; }
   .bm-hint-touch { display: inline; }
   /* iOS WebView 中输入框字号 < 16px 会在聚焦时放大整页，提到 16px 规避 */
@@ -500,6 +514,7 @@ svg { display: block; width: 16px; height: 16px; flex: none; }
 :host(.narrow) .bm-list-head, :host(.narrow) .bm-crumbs { padding-left: 12px; padding-right: 12px; }
 :host(.narrow) .bm-menu { max-width: calc(100vw - 24px); }
 :host(.narrow) .bm-row-more { opacity: 1; width: 32px; height: 32px; }
+:host(.narrow) .bm-tree-more { opacity: 1; }
 :host(.narrow) .bm-hint-desktop { display: none; }
 :host(.narrow) .bm-hint-touch { display: inline; }
 

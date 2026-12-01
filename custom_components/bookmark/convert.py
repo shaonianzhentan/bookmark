@@ -28,6 +28,7 @@ import re
 import time
 import uuid
 from typing import Any, Iterator
+from urllib.parse import urlparse
 
 # Chrome 纪元与 Unix 纪元相差 11644473600 秒
 CHROME_EPOCH_OFFSET = 11644473600000000
@@ -118,6 +119,9 @@ def _clean_node(
     if raw["type"] == "url":
         url = raw.get("url")
         if not isinstance(url, str) or not url:
+            return None
+        # 只保留 http/https，拒绝 javascript: 等危险 scheme
+        if urlparse(url).scheme not in ("http", "https"):
             return None
         node["url"] = url
         icon = raw.get("icon")
