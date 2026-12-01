@@ -529,6 +529,7 @@ class BookmarkPanel extends HTMLElement {
       <button class="bm-chevron${open ? ' open' : ''}${subFolders.length ? '' : ' empty'}" data-act="toggle-folder" data-id="${id}" title="展开/折叠">${ICONS.chevron}</button>
       <span class="bm-tree-ico">${ICONS.folder}</span>
       <span class="bm-tree-label">${escapeHtml(folder.name)}</span>
+      <button class="bm-tree-more" data-act="row-menu" data-id="${id}" title="更多">${ICONS.more}</button>
       <span class="bm-tree-count">${children.length}</span>
     </div>`;
     if (open) {
@@ -1236,7 +1237,7 @@ class BookmarkPanel extends HTMLElement {
   }
 
   _onContextMenu(ev) {
-    const row = ev.target.closest('.bm-row');
+    const row = ev.target.closest('.bm-row, .bm-tree-row');
     if (!row || !row.dataset.id) return;
     ev.preventDefault();
     this._openMenu(ev, row, this._rowMenuItems(row.dataset.id));
